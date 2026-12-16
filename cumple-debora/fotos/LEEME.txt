@@ -1,0 +1,24 @@
+LAS FOTOS DE LA GALERÍA
+
+Las fotos ya colocadas están optimizadas para la página:
+  foto-01.jpg … foto-06.jpg
+
+Las fotos 1, 2, 3, 4 y 6 están recortadas en proporción 4:5.
+La foto 5 está completa, en su proporción original (16:9),
+porque en config.js su entrada tiene:  completa: true
+
+Los archivos originales están guardados en la subcarpeta:
+  originales/
+
+Si quieres cambiar alguna foto:
+  coloca la nueva en esta carpeta conservando el mismo nombre,
+  por ejemplo foto-01.jpg.
+Se recomienda una foto vertical en proporción 4:5.
+Si una foto horizontal debe salir completa, añade completa: true
+en su entrada de config.js.
+
+Si tu foto es PNG o WEBP, colócala como foto-01.png
+(la página la buscará automáticamente).
+
+Para cambiar leyendas, agregar más fotos o quitar alguna,
+edita la lista "galeria.fotos" en el archivo config.js.
