@@ -621,6 +621,10 @@ main {
   visibility: visible;
 }
 
+.polaroid--panoramica {
+  width: min(84vw, 500px);
+}
+
 .polaroid__foto {
   position: relative;
   aspect-ratio: 4 / 5;
@@ -635,6 +639,10 @@ main {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.polaroid__foto--completa img {
+  object-fit: contain;
 }
 
 .polaroid__leyenda {

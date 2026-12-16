@@ -15,14 +15,15 @@ Es importante conservar la carpeta `fotos` junto a `index.html`.
 ## Cómo cambiar las fotos
 
 La galería ya usa tus 6 fotos: `fotos/foto-01.jpg` … `fotos/foto-06.jpg`.
-Las versiones colocadas en la página están recortadas en proporción **4:5** (1080 × 1350 px)
-y optimizadas para cargar rápido. Las fotos originales que subiste se conservan en
-`fotos/originales/`.
+Las versiones colocadas en la página están optimizadas para cargar rápido: las fotos
+1, 2, 3, 4 y 6 están recortadas en proporción **4:5** (1080 × 1350 px), y la **foto 5
+se muestra completa** en su proporción original (16:9) gracias a la opción
+`completa: true`. Las fotos originales que subiste se conservan en `fotos/originales/`.
 
 Para cambiar alguna más adelante:
 
 - Coloca la nueva foto en `fotos/` con el mismo nombre, por ejemplo `foto-01.jpg`.
-- Se recomienda una foto vertical en proporción **4:5**. Si es horizontal, se recortará para llenar el marco.
+- Se recomienda una foto vertical en proporción **4:5**. Si es horizontal, se recortará para llenar el marco, salvo que añadas `completa: true` en su entrada de `config.js` para verla entera.
 - Si tu foto es `.png` o `.webp`, puedes guardarla como `.jpg` o colocar `foto-01.png`; la página la buscará automáticamente.
 - Si una foto no existe, se muestra un marcador de posición con un corazón.
 
@@ -33,7 +34,8 @@ Cada entrada tiene:
 {
   archivo: "fotos/foto-01.jpg",  // ruta de la imagen
   leyenda: "Tú y yo",            // texto debajo de la polaroid
-  alt: "Nosotros juntos, foto 1" // descripción para lectores de pantalla
+  alt: "Nosotros juntos, foto 1", // descripción para lectores de pantalla
+  completa: false                 // opcional: true para mostrarla entera, sin recortar
 }
 ```
 

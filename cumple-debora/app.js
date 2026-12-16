@@ -347,7 +347,26 @@
       if (foto.posicion) {
         imagen.style.objectPosition = foto.posicion;
       }
+
+      var ajustarFormatoCompleto = function () {
+        if (!imagen.naturalWidth || !imagen.naturalHeight) {
+          return;
+        }
+        marco.style.aspectRatio = imagen.naturalWidth + " / " + imagen.naturalHeight;
+        figura.classList.toggle("polaroid--panoramica", imagen.naturalWidth > imagen.naturalHeight);
+      };
+
+      if (foto.completa) {
+        figura.classList.add("polaroid--completa");
+        marco.classList.add("polaroid__foto--completa");
+        imagen.addEventListener("load", ajustarFormatoCompleto);
+      }
+
       cargarFoto(imagen, foto.archivo, indice);
+
+      if (foto.completa && imagen.complete && imagen.naturalWidth) {
+        ajustarFormatoCompleto();
+      }
 
       marco.appendChild(imagen);
       figura.appendChild(marco);
