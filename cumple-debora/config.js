@@ -9,6 +9,8 @@
 
    Las fotos se colocan en la carpeta «fotos» con los nombres
    foto-01.jpg, foto-02.jpg, ... (o .jpeg, .png, .webp).
+   Si alguna foto debe verse completa, sin recortar, añade
+   completa: true a su entrada (la polaroid adoptará su proporción).
    ============================================================ */
 
 window.CUMPLE = {
@@ -61,7 +63,8 @@ window.CUMPLE = {
       {
         archivo: "fotos/foto-05.jpg",
         leyenda: "Hoy y siempre",
-        alt: "Nosotros juntos, foto 5"
+        alt: "Nosotros juntos, foto 5",
+        completa: true
       },
       {
         archivo: "fotos/foto-06.jpg",
