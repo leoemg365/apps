@@ -136,7 +136,7 @@
             if(savedName) document.getElementById('rep-operador').value = savedName;
             loadRepTimes();
 
-            if(localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+            applyTheme(localStorage.getItem('theme') || 'light', { notify: false });
 
             actualizarFraseDelDia();
 
@@ -1454,7 +1454,44 @@
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
         }
-        function toggleTheme() { document.body.classList.toggle('dark-mode'); localStorage.setItem('theme', document.body.classList.contains('dark-mode')?'dark':'light'); }
+        const THEMES = [
+            { id: 'light', label: 'Claro', icon: '☀️', color: '#1877f2' },
+            { id: 'dark', label: 'Oscuro', icon: '🌙', color: '#18191a' },
+            { id: 'glass', label: 'Glassmorphism', icon: '🫧', color: '#0b1224' },
+            { id: 'ocean', label: 'Océano NOC', icon: '🌊', color: '#07141f' },
+            { id: 'paper', label: 'Papel Cálido', icon: '📜', color: '#f4ede1' }
+        ];
+        function getThemeMeta(id) {
+            return THEMES.find(t => t.id === id) || THEMES[0];
+        }
+        function applyTheme(themeId, { notify = true } = {}) {
+            const meta = getThemeMeta(themeId);
+            document.body.dataset.theme = meta.id;
+            document.body.classList.toggle('dark-mode', meta.id === 'dark');
+            localStorage.setItem('theme', meta.id);
+
+            document.querySelectorAll('.btn-theme-cycle').forEach(btn => {
+                btn.textContent = meta.icon;
+                btn.title = `Tema: ${meta.label} (clic para cambiar)`;
+                btn.setAttribute('aria-label', btn.title);
+            });
+            const metaColor = document.querySelector('meta[name="theme-color"]');
+            if (metaColor) metaColor.setAttribute('content', meta.color);
+
+            document.querySelectorAll('.theme-option').forEach(el => {
+                const active = el.dataset.themePick === meta.id;
+                el.classList.toggle('active', active);
+                el.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            if (notify) showToastMsg(`${meta.icon} Tema: ${meta.label}`);
+        }
+        function setTheme(themeId) { applyTheme(themeId, { notify: true }); }
+        function toggleTheme() {
+            const current = document.body.dataset.theme || localStorage.getItem('theme') || 'light';
+            const idx = THEMES.findIndex(t => t.id === current);
+            const next = THEMES[(idx + 1) % THEMES.length];
+            applyTheme(next.id, { notify: true });
+        }
         
         // COMPROBADOR DE HORA Y ALARMA NATIVA
         function checkTime() { 

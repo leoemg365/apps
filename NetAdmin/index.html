@@ -14,6 +14,7 @@
 </head>
 <body>
     <div id="login-screen" class="screen">
+        <button type="button" class="btn-icon login-theme-btn btn-theme-cycle" onclick="toggleTheme()" title="Cambiar Tema" aria-label="Cambiar Tema">☀️</button>
         <div class="welcome-box">
             <div class="logo">📡</div>
             <h2 id="login-title">Acceso Soporte</h2>
@@ -59,7 +60,7 @@
             </div>
                
             <button class="btn-icon hidden" id="btn-install-app" title="Instalar App">📲</button>
-            <button class="btn-icon" onclick="toggleTheme()" title="Cambiar Tema">🌓</button>
+            <button class="btn-icon btn-theme-cycle" id="btn-theme" onclick="toggleTheme()" title="Cambiar Tema" aria-label="Cambiar Tema">☀️</button>
             <button class="btn-icon" onclick="openSettings()" title="Ajustes del Sistema">⚙️</button>
         </div>
 
@@ -457,6 +458,33 @@
                 </div>
                 <hr style="border:0; border-top:1px solid var(--border); margin:20px 0;">
             </div>
+
+            <div class="theme-section">
+                <div style="color:var(--text-main); font-weight:bold; font-size:0.95rem;">🎨 Tema visual</div>
+                <div class="theme-grid" id="theme-grid">
+                    <button type="button" class="theme-option" data-theme-pick="light" onclick="setTheme('light')">
+                        <span class="theme-swatch swatch-light" aria-hidden="true"></span>
+                        <span class="theme-option-meta"><span>Claro</span><span class="theme-option-sub">Clásico</span></span>
+                    </button>
+                    <button type="button" class="theme-option" data-theme-pick="dark" onclick="setTheme('dark')">
+                        <span class="theme-swatch swatch-dark" aria-hidden="true"></span>
+                        <span class="theme-option-meta"><span>Oscuro</span><span class="theme-option-sub">Nocturno</span></span>
+                    </button>
+                    <button type="button" class="theme-option theme-option-full" data-theme-pick="glass" onclick="setTheme('glass')">
+                        <span class="theme-swatch swatch-glass" aria-hidden="true"></span>
+                        <span class="theme-option-meta"><span>Glassmorphism</span><span class="theme-option-sub">Cristal translúcido con desenfoque</span></span>
+                    </button>
+                    <button type="button" class="theme-option" data-theme-pick="ocean" onclick="setTheme('ocean')">
+                        <span class="theme-swatch swatch-ocean" aria-hidden="true"></span>
+                        <span class="theme-option-meta"><span>Océano</span><span class="theme-option-sub">Panel NOC</span></span>
+                    </button>
+                    <button type="button" class="theme-option" data-theme-pick="paper" onclick="setTheme('paper')">
+                        <span class="theme-swatch swatch-paper" aria-hidden="true"></span>
+                        <span class="theme-option-meta"><span>Papel</span><span class="theme-option-sub">Cálido / Sepia</span></span>
+                    </button>
+                </div>
+            </div>
+            <hr style="border:0; border-top:1px solid var(--border); margin:15px 0 20px;">
 
             <button class="btn-large" style="background:var(--danger); margin-bottom:10px" onclick="logoutApp()">🚪 Cerrar Sesión</button>
             <button class="btn-large" style="background:var(--bg-input); color:var(--text-main)" onclick="closeModal('settings-modal')">Cancelar</button>

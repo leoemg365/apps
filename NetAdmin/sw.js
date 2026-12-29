@@ -4,7 +4,7 @@
  * - Estáticos propios y CDN: caché primero + revalidación en segundo plano.
  * - La API de GitHub NO se cachea aquí: la app la maneja con ETag en localStorage.
  */
-const VERSION = 'netadmin-v19-1';
+const VERSION = 'netadmin-v19-2';
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -89,8 +89,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // GitHub API: la app la controla con ETag; el SW no la toca.
-  if (url.hostname === 'api.github.com') return;
+  // GitHub API y API local SQLite: el SW no las cachea.
+  if (url.hostname === 'api.github.com' || (url.origin === self.location.origin && url.pathname.startsWith('/api/'))) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, SHELL_CACHE));
