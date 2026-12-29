@@ -96,16 +96,18 @@
         <div id="view-pass" class="searchable-view hidden"></div>
         
         <div id="view-resp" class="searchable-view hidden">
-            <div class="sub-filters" id="resp-filters-main">
-                <div class="pill active" onclick="filterRespMain('General')">General</div>
-                <div class="pill" onclick="filterRespMain('Día')">🌞 Día</div>
-                <div class="pill" onclick="filterRespMain('Tarde')">⛅ Tarde</div>
-                <div class="pill" onclick="filterRespMain('Noche')">🌙 Noche</div>
+            <div class="resp-top-bar">
+                <div class="sub-filters" id="resp-filters-main">
+                    <div class="pill active" onclick="filterRespMain('General')">General</div>
+                    <div class="pill" onclick="filterRespMain('Día')">🌞 Día</div>
+                    <div class="pill" onclick="filterRespMain('Tarde')">⛅ Tarde</div>
+                    <div class="pill" onclick="filterRespMain('Noche')">🌙 Noche</div>
+                </div>
+                <div id="resp-admin-tools"></div>
             </div>
             <div class="sub-filters" id="resp-filters-sub"></div>
 
             <div id="resp-grid" class="grid" style="display:flex; flex-direction:column; gap:12px;"></div>
-            <div id="resp-admin-tools" style="margin-top:15px"></div>
         </div>
 
         <div id="view-news" class="searchable-view hidden">

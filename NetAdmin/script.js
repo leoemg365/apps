@@ -948,11 +948,11 @@
 
             const tools = $id('resp-admin-tools');
             tools.replaceChildren();
-            if(isAdmin && targetList) {
-                const btn = crear('button', 'btn-large', `+ Agregar a ${currentRespFilterMain}`);
+            if(isAdmin && db.responses.length > 0) {
+                const btn = crear('button', 'btn-add-resp-top', '+ Agregar respuesta');
                 btn.type = 'button';
                 btn.dataset.action = 'add-resp';
-                btn.dataset.l = lIdx;
+                btn.dataset.l = lIdx >= 0 ? lIdx : 0;
                 tools.appendChild(btn);
             }
         }
@@ -1449,28 +1449,26 @@
             return String(texto || '').replace(/\{saludo\}/gi, saludo);
         }
 
-        function reqAdminAddResp(lIdx) {
-            const currentList = db.responses[lIdx];
-            const isShiftList = SHIFT_LIST_NAMES.includes(currentList.title);
+        function reqAdminAddResp() {
+            const generalList = db.responses.find(r => r.title === 'General') || db.responses[0];
             const existingCats = [...new Set(db.responses.flatMap(g => g.cards.map(c => c.subcat)).filter(Boolean))];
-            const defaultPos = currentList.cards.length + 1;
+            const defaultPos = generalList ? generalList.cards.length + 1 : 1;
 
-            openForm("Nueva Respuesta", [
+            openForm("Agregar respuesta", [
                 {id:'r_t', l:'Título', p:'Ej: Mantenimiento en zona'},
                 {id:'r_sc', l:'Subcategoría (Opcional)', type:'datalist', options: existingCats, p:'Ej: Falla Interna', required: false},
                 {id:'r_col', l:'Color', type:'select', options: [{v:'neutro', l:'⚪ Neutro'}, {v:'info', l:'🔵 Información'}, {v:'exito', l:'🟢 Éxito / Pagos'}, {v:'aviso', l:'🟡 Advertencia'}, {v:'urgente', l:'🔴 Urgente'}]},
                 {id:'r_pos', l:'Posición (fila en la lista)', type:'number', min: 1, value: defaultPos, p:'Ej: 2', required: false},
-                {id:'r_all', l:'Crear variaciones en Día, Tarde y Noche', type:'checkbox', checked: isShiftList},
-                {id:'r_c', l:'Mensaje a copiar', type:'textarea', p:'Ej: {saludo}, un placer atenderle...'}
+                {id:'r_c', l:'Mensaje a copiar', type:'textarea', p:'Con {saludo} va a Día, Tarde y Noche. Sin {saludo} va a General.'}
             ], (v) => {
                 const label = v[0];
                 const subcat = v[1];
                 const color = v[2];
                 const parsedPos = parseInt(v[3], 10);
-                const crearTurnos = !!v[4];
-                const rawContent = v[5];
+                const rawContent = v[4];
+                const tieneSaludo = /\{saludo\}/i.test(rawContent);
 
-                if (crearTurnos) {
+                if (tieneSaludo) {
                     const baseId = Date.now();
                     const variantGroup = `vg_${baseId}`;
                     let creadas = 0;
@@ -1492,28 +1490,29 @@
                         creadas++;
                     });
                     markUnsaved('resp');
-                    showToastMsg(`✅ Creadas ${creadas} variaciones (Día, Tarde y Noche)`);
+                    showToastMsg(`✅ Guardada en Día, Tarde y Noche (${creadas} variaciones)`);
                 } else {
+                    if (!generalList) return;
                     const targetIdx = Number.isFinite(parsedPos) && parsedPos >= 1
-                        ? Math.min(parsedPos - 1, currentList.cards.length)
-                        : currentList.cards.length;
-                    currentList.cards.splice(targetIdx, 0, {
+                        ? Math.min(parsedPos - 1, generalList.cards.length)
+                        : generalList.cards.length;
+                    generalList.cards.splice(targetIdx, 0, {
                         id: Date.now(),
                         label,
                         subcat,
                         color,
-                        content: aplicarSaludo(rawContent, currentList.title),
+                        content: rawContent,
                         variantGroup: ''
                     });
                     markUnsaved('resp');
+                    showToastMsg('✅ Guardada en General');
                 }
             }, (container) => {
                 const textarea = document.getElementById('r_c');
-                const chkAll = document.getElementById('r_all');
-                if (!textarea || !chkAll) return;
+                if (!textarea) return;
 
                 const toolbar = crear('div', 'saludo-toolbar');
-                const hint = crear('span', 'resp-subcat', 'Usa {saludo} para Día/Tarde/Noche');
+                const hint = crear('span', 'resp-subcat', 'Con {saludo} → Día/Tarde/Noche · Sin → General');
                 const chip = document.createElement('button');
                 chip.type = 'button';
                 chip.className = 'chip-saludo';
@@ -1536,23 +1535,25 @@
 
                 function renderPreview() {
                     const txt = textarea.value.trim();
-                    const mostrar = chkAll.checked || /\{saludo\}/i.test(txt);
-                    previewBox.classList.toggle('hidden', !mostrar);
-                    if (!mostrar) return;
-
+                    const tieneSaludo = /\{saludo\}/i.test(txt);
                     previewBox.replaceChildren();
-                    const base = txt || '{saludo}, un placer atenderle...';
+
+                    const dest = crear('div', 'resp-dest-hint', tieneSaludo
+                        ? 'Destino: Día, Tarde y Noche (3 variaciones vinculadas)'
+                        : 'Destino: General');
+                    previewBox.appendChild(dest);
+
+                    if (!tieneSaludo) return;
                     SHIFT_LIST_NAMES.forEach((turno) => {
                         const row = crear('div', 'shift-preview-item');
                         const strong = crear('strong', null, `${turno}: `);
                         row.appendChild(strong);
-                        row.appendChild(document.createTextNode(aplicarSaludo(base, turno)));
+                        row.appendChild(document.createTextNode(aplicarSaludo(txt, turno)));
                         previewBox.appendChild(row);
                     });
                 }
 
                 textarea.addEventListener('input', renderPreview);
-                chkAll.addEventListener('change', renderPreview);
                 renderPreview();
             });
         }
