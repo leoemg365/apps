@@ -439,30 +439,19 @@
         }
 
         async function fetchData({ silent = false, render = true, force = false } = {}) {
-            const url = `https://api.github.com/repos/${GH.USER}/${GH.REPO}/contents/${GH.FILE}`;
-            const headers = {};
-            if(isAdmin && ghToken) headers['Authorization'] = `token ${ghToken}`;
-            if(dbEtag && !force) headers['If-None-Match'] = dbEtag;
+            const url = '/api/db';
 
             if(!silent) setSyncStatus('connecting');
             try {
-                const res = await fetch(url, { headers, cache: 'no-store' });
+                const res = await fetch(url, { cache: 'no-store' });
 
-                if(res.status === 304) { // Sin cambios: no gasta cuota de la API.
-                    lastFetchAt = Date.now();
-                    setSyncStatus('online');
-                    return db;
-                }
-                if(!res.ok) throw new Error(`GitHub ${res.status}`);
+                if(!res.ok) throw new Error(`API ${res.status}`);
 
-                const data = await res.json();
-                const remoto = normalizeDb(JSON.parse(decodeURIComponent(escape(atob(data.content)))));
+                const remoto = normalizeDb(await res.json());
 
                 // Si el usuario tiene cambios locales sin guardar, no se pisan.
                 if(!db || !hasUnsavedChanges) {
                     db = remoto;
-                    fileSha = data.sha;
-                    dbEtag = res.headers.get('ETag') || dbEtag;
                     guardarCacheDb();
                     ['clip', 'pass', 'resp', 'news', 'tools'].forEach(v => dirtyViews.add(v));
 
@@ -471,9 +460,6 @@
                         updateR5Dropdown(); updateLivePreview(); checkNotifications();
                         if(isAdmin) { $id('cfg-sup-pass').value = db.config.supportPass; $id('cfg-adm-pass').value = db.config.adminPass; }
                     }
-                } else {
-                    // Permite guardar encima de la última versión remota.
-                    fileSha = data.sha;
                 }
 
                 lastFetchAt = Date.now();
@@ -499,32 +485,21 @@
             const txt = document.getElementById('save-text');
             
             loader.style.display = 'inline-block'; 
-            txt.innerText = 'Subiendo...'; 
+            txt.innerText = 'Guardando...'; 
             btn.disabled = true;
 
-            const url = `https://api.github.com/repos/${GH.USER}/${GH.REPO}/contents/${GH.FILE}`;
-            // JSON compacto: ~30 % menos bytes que con sangría.
-            const contenido = btoa(unescape(encodeURIComponent(JSON.stringify(db))));
-            const subir = (sha) => fetch(url, {
-                method: 'PUT',
-                headers: { 'Authorization': `token ${ghToken}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: "Update via WebApp (Batch)", content: contenido, sha })
-            });
-            
             try {
-                let res = await subir(fileSha);
+                const res = await fetch('/api/db', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Pass': adminPass || ''
+                    },
+                    body: JSON.stringify(db)
+                });
 
-                // 409 = alguien guardó antes. Se refresca el sha y se reintenta una vez.
-                if(res.status === 409) {
-                    const ultimo = await fetch(url, { headers: { 'Authorization': `token ${ghToken}` }, cache: 'no-store' });
-                    if(ultimo.ok) {
-                        fileSha = (await ultimo.json()).sha;
-                        res = await subir(fileSha);
-                    }
-                }
-                if(!res.ok) throw new Error(`GitHub ${res.status}`);
+                if(!res.ok) throw new Error(`API ${res.status}`);
 
-                fileSha = (await res.json()).content.sha;
                 hasUnsavedChanges = false;
                 guardarCacheDb();
 
@@ -534,7 +509,7 @@
                 // Iniciar el escudo protector de 60 segundos
                 iniciarCooldownGuardado();
             } catch(e) { 
-                alert(`Error al subir a GitHub (${e.message}). Verifica tu Token.`); 
+                alert(`Error al guardar en SQLite (${e.message}). Verifica tu contraseña de Admin o la conexión con el servidor.`); 
                 loader.style.display = 'none'; 
                 txt.innerText = '💾 Guardar en la Nube'; 
                 btn.disabled = false;
