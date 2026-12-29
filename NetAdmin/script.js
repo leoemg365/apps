@@ -334,10 +334,9 @@
                     if(p !== db.config.supportPass) throw new Error("Contraseña Incorrecta");
                     isAdmin = false; enterApp("Soporte", false);
                 } else {
-                    const p = document.getElementById('pass-admin').value; const t = document.getElementById('token-admin').value.trim();
+                    const p = document.getElementById('pass-admin').value;
                     if(p !== db.config.adminPass) throw new Error("Contraseña Admin Incorrecta");
-                    if(!t) throw new Error("Falta Token de GitHub");
-                    isAdmin = true; adminPass = p; ghToken = t; localStorage.setItem('gh_token', t);
+                    isAdmin = true; adminPass = p; ghToken = '';
                     enterApp("Administrador", false);
                 }
             } catch(e) {

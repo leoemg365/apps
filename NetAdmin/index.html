@@ -33,7 +33,7 @@
 
             <div id="login-mode-admin" class="hidden">
                 <input type="password" id="pass-admin" class="big-input" placeholder="Contraseña Admin" style="text-align:center" onkeydown="if(event.key==='Enter') authLogin('admin')">
-                <input type="password" id="token-admin" class="big-input" placeholder="Token GitHub (ghp_...)" style="font-size:0.8rem; text-align:center" onkeydown="if(event.key==='Enter') authLogin('admin')">
+                <input type="password" id="token-admin" class="big-input hidden" placeholder="Token GitHub (ghp_...)" style="font-size:0.8rem; text-align:center" onkeydown="if(event.key==='Enter') authLogin('admin')">
                 <button class="btn-large" id="btn-login-admin" style="background-color:var(--text-main)" onclick="authLogin('admin')"><span class="loader"></span> <span>Acceso Total</span></button>
                 <p style="margin-top:20px; font-size:0.85rem; cursor:pointer; color:var(--text-sec); font-weight:bold" onclick="switchLoginMode('support')">Volver a Soporte</p>
             </div>
