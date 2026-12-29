@@ -4,7 +4,7 @@
  * - Estáticos propios y CDN: caché primero + revalidación en segundo plano.
  * - La API de GitHub NO se cachea aquí: la app la maneja con ETag en localStorage.
  */
-const VERSION = 'netadmin-v19-5';
+const VERSION = 'netadmin-v19-6';
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 

@@ -1784,15 +1784,94 @@
             openForm("Editar Tarjeta", fields, (v) => { item.label = v[0]; if(type==='clipboard') item.content = v[1]; else { item.user = v[1]; item.pass = v[2]; } markUnsaved(vistaDeTipo(type)); });
         }
         
-        function reqAdminEditCardResp(lIdx, cIdx) { 
-            let item = db.responses[lIdx].cards[cIdx]; 
-            let existingCats = [...new Set(db.responses[lIdx].cards.map(c => c.subcat).filter(Boolean))];
-            openForm("Editar Respuesta", [
-                {id:'r_t', l:'Título', value: item.label}, 
+        function detectarSaludoPlantilla(texto, turno) {
+            const saludo = SHIFT_GREETINGS[turno];
+            if (!saludo) return String(texto || '');
+            const regex = new RegExp(saludo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+            return String(texto || '').replace(regex, '{saludo}');
+        }
+
+        function reqAdminEditCardResp(lIdx, cIdx) {
+            const currentGroup = db.responses[lIdx];
+            const item = currentGroup.cards[cIdx];
+            const vg = item.variantGroup || '';
+            const existingCats = [...new Set(db.responses.flatMap(g => g.cards.map(c => c.subcat)).filter(Boolean))];
+            const initialContent = vg ? detectarSaludoPlantilla(item.content, currentGroup.title) : item.content;
+            const formTitle = vg ? 'Editar Respuesta (Día / Tarde / Noche)' : 'Editar Respuesta';
+
+            openForm(formTitle, [
+                {id:'r_t', l:'Título', value: item.label},
                 {id:'r_sc', l:'Subcategoría', type:'datalist', options: existingCats, value: item.subcat || '', required: false},
                 {id:'r_col', l:'Color', type:'select', value: item.color || 'neutro', options: [{v:'neutro', l:'⚪ Neutro'}, {v:'info', l:'🔵 Información'}, {v:'exito', l:'🟢 Éxito'}, {v:'aviso', l:'🟡 Advertencia'}, {v:'urgente', l:'🔴 Urgente'}]},
-                {id:'r_c', l:'Mensaje', type:'textarea', value: item.content}
-            ], (v)=>{ item.label = v[0]; item.subcat = v[1]; item.color = v[2]; item.content = v[3]; markUnsaved('resp'); }); 
+                {id:'r_c', l:'Mensaje', type:'textarea', value: initialContent}
+            ], (v) => {
+                const label = v[0];
+                const subcat = v[1];
+                const color = v[2];
+                const rawContent = v[3];
+
+                if (vg) {
+                    let actualizadas = 0;
+                    db.responses.forEach(group => {
+                        group.cards.forEach(c => {
+                            if (c.variantGroup !== vg) return;
+                            c.label = label;
+                            c.subcat = subcat;
+                            c.color = color;
+                            c.content = aplicarSaludo(rawContent, group.title);
+                            actualizadas++;
+                        });
+                    });
+                    markUnsaved('resp');
+                    showToastMsg(`✅ Actualizadas las ${actualizadas} variaciones (Día, Tarde y Noche)`);
+                } else {
+                    item.label = label;
+                    item.subcat = subcat;
+                    item.color = color;
+                    item.content = rawContent;
+                    markUnsaved('resp');
+                }
+            }, vg ? (container) => {
+                const textarea = document.getElementById('r_c');
+                if (!textarea) return;
+
+                const toolbar = crear('div', 'saludo-toolbar');
+                const hint = crear('span', 'resp-subcat', 'Se actualizarán Día, Tarde y Noche');
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'chip-saludo';
+                chip.textContent = '+ Insertar {saludo}';
+                chip.onclick = () => {
+                    const start = textarea.selectionStart ?? textarea.value.length;
+                    const end = textarea.selectionEnd ?? textarea.value.length;
+                    const token = '{saludo}';
+                    textarea.value = textarea.value.slice(0, start) + token + textarea.value.slice(end);
+                    textarea.focus();
+                    textarea.selectionStart = textarea.selectionEnd = start + token.length;
+                    renderPreview();
+                };
+                toolbar.appendChild(hint);
+                toolbar.appendChild(chip);
+                textarea.parentNode.insertBefore(toolbar, textarea);
+
+                const previewBox = crear('div', 'shift-preview-box');
+                container.appendChild(previewBox);
+
+                function renderPreview() {
+                    const txt = textarea.value.trim();
+                    previewBox.replaceChildren();
+                    previewBox.appendChild(crear('div', 'resp-dest-hint', 'Vista previa sincronizada (Día, Tarde y Noche):'));
+                    SHIFT_LIST_NAMES.forEach((turno) => {
+                        const row = crear('div', 'shift-preview-item');
+                        row.appendChild(crear('strong', null, `${turno}: `));
+                        row.appendChild(document.createTextNode(aplicarSaludo(txt, turno)));
+                        previewBox.appendChild(row);
+                    });
+                }
+
+                textarea.addEventListener('input', renderPreview);
+                renderPreview();
+            } : undefined);
         }
 
         function reqAdminEditNews(idx) { 
