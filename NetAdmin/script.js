@@ -728,11 +728,17 @@
                 case 'edit-card':
                     if(type === 'responses') reqAdminEditCardResp(l, c); else reqAdminEditCard(type, l, c);
                     break;
-                case 'del-card':
-                    reqAdminDel(() => {
+                case 'del-card': {
+                    const esVinculada = type === 'responses' && item && item.variantGroup;
+                    const msg = esVinculada
+                        ? 'Esta respuesta está vinculada en Día, Tarde y Noche. Se eliminarán las 3 variaciones.'
+                        : 'Verifica tu identidad.';
+                    if (!isAdmin) return;
+                    openConfirm('Autorización', msg, true, () => {
                         if(type === 'responses') delCardResp(l, c); else delCard(type, l, c);
                     });
                     break;
+                }
                 case 'move-card': moveCard(type, l, c, parseInt(d.dir, 10)); break;
                 case 'move-list': moveList(type, l, parseInt(d.dir, 10)); break;
                 case 'edit-list': reqAdminEditList(type, l); break;
@@ -888,7 +894,17 @@
             card.dataset.subcat = c.subcat || '';
             card.dataset.buscar = normalizar(`${c.label} ${c.subcat || ''} ${c.content}`);
 
-            if(c.subcat && c.subcat !== 'General') card.appendChild(crear('span', 'resp-subcat', `📁 ${c.subcat}`));
+            const tieneSubcat = c.subcat && c.subcat !== 'General';
+            if (tieneSubcat || c.variantGroup) {
+                const metaRow = crear('div', 'resp-meta-row');
+                if (tieneSubcat) metaRow.appendChild(crear('span', 'resp-subcat', `📁 ${c.subcat}`));
+                if (c.variantGroup) {
+                    const badge = crear('span', 'resp-linked-badge', '🔗 D/T/N');
+                    badge.title = 'Respuesta vinculada en Día, Tarde y Noche';
+                    metaRow.appendChild(badge);
+                }
+                card.appendChild(metaRow);
+            }
             card.appendChild(crear('div', 'card-label', c.label));
             card.appendChild(crear('div', 'card-val', c.content));
             card.appendChild(accionesTarjeta('responses', lIdx, cIdx, total));
@@ -1020,8 +1036,20 @@
 
         function moveCard(type, lIdx, cIdx, dir) {
             let arr = db[type][lIdx].cards;
-            if (dir === -1 && cIdx > 0) [arr[cIdx-1], arr[cIdx]] = [arr[cIdx], arr[cIdx-1]];
-            else if (dir === 1 && cIdx < arr.length - 1) [arr[cIdx+1], arr[cIdx]] = [arr[cIdx], arr[cIdx+1]];
+            const movedItem = arr[cIdx];
+            const vg = type === 'responses' && movedItem ? movedItem.variantGroup : '';
+            if (vg) {
+                db.responses.forEach(group => {
+                    const list = group.cards;
+                    const idx = list.findIndex(c => c.variantGroup === vg);
+                    if (idx === -1) return;
+                    if (dir === -1 && idx > 0) [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
+                    else if (dir === 1 && idx < list.length - 1) [list[idx + 1], list[idx]] = [list[idx], list[idx + 1]];
+                });
+            } else {
+                if (dir === -1 && cIdx > 0) [arr[cIdx-1], arr[cIdx]] = [arr[cIdx], arr[cIdx-1]];
+                else if (dir === 1 && cIdx < arr.length - 1) [arr[cIdx+1], arr[cIdx]] = [arr[cIdx], arr[cIdx+1]];
+            }
             markUnsaved(vistaDeTipo(type));
         }
         function moveList(type, idx, dir) {
@@ -1328,10 +1356,26 @@
         }
         function copyFromPreview() { if(textToCopyFromPreview) copy(textToCopyFromPreview, {etiqueta: previewTitleActual || 'Vista previa', origen: 'preview'}); closeModal('preview-modal'); }
 
-        function openForm(title, fields, onSubmit) {
+        function openForm(title, fields, onSubmit, onMount) {
             document.getElementById('form-title').innerText = title; const container = document.getElementById('form-inputs'); container.replaceChildren();
             fields.forEach(f => {
+                let wrapper = document.createElement('div');
                 let el;
+                if(f.type === 'checkbox') {
+                    const row = document.createElement('label');
+                    row.className = 'form-check-row';
+                    el = document.createElement('input');
+                    el.type = 'checkbox';
+                    el.id = f.id;
+                    el.checked = !!f.checked;
+                    row.appendChild(el);
+                    const span = document.createElement('span');
+                    span.textContent = f.l || '';
+                    row.appendChild(span);
+                    wrapper.appendChild(row);
+                    container.appendChild(wrapper);
+                    return;
+                }
                 if(f.type === 'select') {
                     el = document.createElement('select'); el.className = 'big-input';
                     f.options.forEach(opt => { const o = document.createElement('option'); o.value = opt.v; o.text = opt.l; el.appendChild(o); });
@@ -1340,25 +1384,34 @@
                     let dl = document.createElement('datalist'); dl.id = f.id+'-list';
                     f.options.forEach(opt => { const o = document.createElement('option'); o.value = opt; dl.appendChild(o); });
                     container.appendChild(dl);
+                } else if(f.type === 'number') {
+                    el = document.createElement('input'); el.type = 'number'; el.className = 'big-input';
+                    if(f.min !== undefined) el.min = f.min;
+                    if(f.max !== undefined) el.max = f.max;
+                    el.onkeydown = (e) => { if(e.key === 'Enter') document.getElementById('form-submit').click(); };
                 } else {
                     el = document.createElement(f.type === 'textarea' ? 'textarea' : 'input'); el.className = 'big-input';
                     if(f.type === 'textarea') el.rows = 4; else el.type = 'text';
                     if(f.type !== 'textarea') el.onkeydown = (e) => { if(e.key === 'Enter') document.getElementById('form-submit').click(); };
                 }
-                el.id = f.id; el.placeholder = f.p || ''; if(f.value) el.value = f.value;
+                el.id = f.id; el.placeholder = f.p || ''; if(f.value !== undefined && f.value !== null && f.value !== '') el.value = f.value;
                 
-                let wrapper = document.createElement('div');
                 if(f.l) { let lbl = document.createElement('label'); lbl.className = 'form-label'; lbl.innerText = f.l; wrapper.appendChild(lbl); }
                 wrapper.appendChild(el); container.appendChild(wrapper);
             });
+            if(typeof onMount === 'function') onMount(container);
             formCallback = () => {
-                const values = fields.map(f => document.getElementById(f.id).value.trim());
-                const faltan = fields.some((f, i) => f.required !== false && !values[i]);
+                const values = fields.map(f => {
+                    const input = document.getElementById(f.id);
+                    return f.type === 'checkbox' ? input.checked : input.value.trim();
+                });
+                const faltan = fields.some((f, i) => f.type !== 'checkbox' && f.required !== false && !values[i]);
                 if(faltan) return alert("Completa los campos principales");
                 onSubmit(values); closeModal('form-modal');
             };
             document.getElementById('form-submit').onclick = formCallback; openModal('form-modal');
-            setTimeout(() => document.getElementById(fields[0].id).focus(), 100);
+            const firstFocusable = fields.find(f => f.type !== 'checkbox');
+            if(firstFocusable) setTimeout(() => { const fe = document.getElementById(firstFocusable.id); if(fe) fe.focus(); }, 100);
         }
 
         function updateSystemPasswords(type) {
@@ -1384,14 +1437,124 @@
             openForm("Nueva Tarjeta", fields, (v) => { if(type==='clipboard') db[type][lIdx].cards.push({id:Date.now(), label:v[0], content:v[1]}); else db[type][lIdx].cards.push({id:Date.now(), label:v[0], user:v[1], pass:v[2]}); markUnsaved(vistaDeTipo(type)); });
         }
         
-        function reqAdminAddResp(lIdx) { 
-            let existingCats = [...new Set(db.responses[lIdx].cards.map(c => c.subcat).filter(Boolean))];
+        const SHIFT_GREETINGS = {
+            'Día': 'Buenos días',
+            'Tarde': 'Buenas tardes',
+            'Noche': 'Buenas noches'
+        };
+        const SHIFT_LIST_NAMES = ['Día', 'Tarde', 'Noche'];
+
+        function aplicarSaludo(texto, turno) {
+            const saludo = SHIFT_GREETINGS[turno] || '';
+            return String(texto || '').replace(/\{saludo\}/gi, saludo);
+        }
+
+        function reqAdminAddResp(lIdx) {
+            const currentList = db.responses[lIdx];
+            const isShiftList = SHIFT_LIST_NAMES.includes(currentList.title);
+            const existingCats = [...new Set(db.responses.flatMap(g => g.cards.map(c => c.subcat)).filter(Boolean))];
+            const defaultPos = currentList.cards.length + 1;
+
             openForm("Nueva Respuesta", [
-                {id:'r_t', l:'Título', p:'Ej: Saludo'}, 
-                {id:'r_sc', l:'Subcategoría (Opcional)', type:'datalist', options: existingCats, p:'Ej: Pagos', required: false},
+                {id:'r_t', l:'Título', p:'Ej: Mantenimiento en zona'},
+                {id:'r_sc', l:'Subcategoría (Opcional)', type:'datalist', options: existingCats, p:'Ej: Falla Interna', required: false},
                 {id:'r_col', l:'Color', type:'select', options: [{v:'neutro', l:'⚪ Neutro'}, {v:'info', l:'🔵 Información'}, {v:'exito', l:'🟢 Éxito / Pagos'}, {v:'aviso', l:'🟡 Advertencia'}, {v:'urgente', l:'🔴 Urgente'}]},
-                {id:'r_c', l:'Mensaje a copiar', type:'textarea'}
-            ], (v)=>{ db.responses[lIdx].cards.push({id:Date.now(), label:v[0], subcat:v[1], color:v[2], content:v[3]}); markUnsaved('resp'); }); 
+                {id:'r_pos', l:'Posición (fila en la lista)', type:'number', min: 1, value: defaultPos, p:'Ej: 2', required: false},
+                {id:'r_all', l:'Crear variaciones en Día, Tarde y Noche', type:'checkbox', checked: isShiftList},
+                {id:'r_c', l:'Mensaje a copiar', type:'textarea', p:'Ej: {saludo}, un placer atenderle...'}
+            ], (v) => {
+                const label = v[0];
+                const subcat = v[1];
+                const color = v[2];
+                const parsedPos = parseInt(v[3], 10);
+                const crearTurnos = !!v[4];
+                const rawContent = v[5];
+
+                if (crearTurnos) {
+                    const baseId = Date.now();
+                    const variantGroup = `vg_${baseId}`;
+                    let creadas = 0;
+
+                    SHIFT_LIST_NAMES.forEach((turno, idx) => {
+                        const group = db.responses.find(r => r.title === turno);
+                        if (!group) return;
+                        const targetIdx = Number.isFinite(parsedPos) && parsedPos >= 1
+                            ? Math.min(parsedPos - 1, group.cards.length)
+                            : group.cards.length;
+                        group.cards.splice(targetIdx, 0, {
+                            id: baseId + idx,
+                            label,
+                            subcat,
+                            color,
+                            content: aplicarSaludo(rawContent, turno),
+                            variantGroup
+                        });
+                        creadas++;
+                    });
+                    markUnsaved('resp');
+                    showToastMsg(`✅ Creadas ${creadas} variaciones (Día, Tarde y Noche)`);
+                } else {
+                    const targetIdx = Number.isFinite(parsedPos) && parsedPos >= 1
+                        ? Math.min(parsedPos - 1, currentList.cards.length)
+                        : currentList.cards.length;
+                    currentList.cards.splice(targetIdx, 0, {
+                        id: Date.now(),
+                        label,
+                        subcat,
+                        color,
+                        content: aplicarSaludo(rawContent, currentList.title),
+                        variantGroup: ''
+                    });
+                    markUnsaved('resp');
+                }
+            }, (container) => {
+                const textarea = document.getElementById('r_c');
+                const chkAll = document.getElementById('r_all');
+                if (!textarea || !chkAll) return;
+
+                const toolbar = crear('div', 'saludo-toolbar');
+                const hint = crear('span', 'resp-subcat', 'Usa {saludo} para Día/Tarde/Noche');
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'chip-saludo';
+                chip.textContent = '+ Insertar {saludo}';
+                chip.onclick = () => {
+                    const start = textarea.selectionStart ?? textarea.value.length;
+                    const end = textarea.selectionEnd ?? textarea.value.length;
+                    const token = '{saludo}';
+                    textarea.value = textarea.value.slice(0, start) + token + textarea.value.slice(end);
+                    textarea.focus();
+                    textarea.selectionStart = textarea.selectionEnd = start + token.length;
+                    renderPreview();
+                };
+                toolbar.appendChild(hint);
+                toolbar.appendChild(chip);
+                textarea.parentNode.insertBefore(toolbar, textarea);
+
+                const previewBox = crear('div', 'shift-preview-box');
+                container.appendChild(previewBox);
+
+                function renderPreview() {
+                    const txt = textarea.value.trim();
+                    const mostrar = chkAll.checked || /\{saludo\}/i.test(txt);
+                    previewBox.classList.toggle('hidden', !mostrar);
+                    if (!mostrar) return;
+
+                    previewBox.replaceChildren();
+                    const base = txt || '{saludo}, un placer atenderle...';
+                    SHIFT_LIST_NAMES.forEach((turno) => {
+                        const row = crear('div', 'shift-preview-item');
+                        const strong = crear('strong', null, `${turno}: `);
+                        row.appendChild(strong);
+                        row.appendChild(document.createTextNode(aplicarSaludo(base, turno)));
+                        previewBox.appendChild(row);
+                    });
+                }
+
+                textarea.addEventListener('input', renderPreview);
+                chkAll.addEventListener('change', renderPreview);
+                renderPreview();
+            });
         }
 
         function reqAdminAddNews() { 
@@ -1434,7 +1597,23 @@
 
         function delCard(type, l, c) { db[type][l].cards.splice(c,1); markUnsaved(vistaDeTipo(type)); } 
         function delList(type, l) { db[type].splice(l,1); markUnsaved(vistaDeTipo(type)); } 
-        function delCardResp(lIdx, cIdx) { db.responses[lIdx].cards.splice(cIdx,1); markUnsaved('resp'); } 
+        function delCardResp(lIdx, cIdx) {
+            const item = db.responses[lIdx] && db.responses[lIdx].cards[cIdx];
+            const vg = item ? item.variantGroup : '';
+            if (vg) {
+                let eliminadas = 0;
+                db.responses.forEach(group => {
+                    const before = group.cards.length;
+                    group.cards = group.cards.filter(c => c.variantGroup !== vg);
+                    eliminadas += (before - group.cards.length);
+                });
+                markUnsaved('resp');
+                showToastMsg(`🗑️ Se eliminaron las ${eliminadas} variaciones vinculadas`);
+            } else {
+                db.responses[lIdx].cards.splice(cIdx, 1);
+                markUnsaved('resp');
+            }
+        } 
         function delNews(idx) { db.news.splice(idx,1); markUnsaved('news'); }
 
         // UTILS

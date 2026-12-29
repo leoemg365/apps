@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS response_cards (
     content TEXT NOT NULL DEFAULT '',
     color TEXT NOT NULL DEFAULT '',
     subcat TEXT NOT NULL DEFAULT '',
+    variant_group TEXT NOT NULL DEFAULT '',
     sort_order INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY (group_id) REFERENCES response_groups(id) ON DELETE CASCADE
 );

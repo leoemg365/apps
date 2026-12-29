@@ -14,6 +14,12 @@ export function openDb() {
     db.exec('PRAGMA foreign_keys = ON;');
     const schema = fs.readFileSync(SCHEMA_PATH, 'utf8');
     db.exec(schema);
+
+    // Non-destructive migration for existing netadmin.db files
+    const cols = db.prepare('PRAGMA table_info(response_cards)').all();
+    if (!cols.some((c) => c.name === 'variant_group')) {
+        db.exec("ALTER TABLE response_cards ADD COLUMN variant_group TEXT NOT NULL DEFAULT '';");
+    }
     return db;
 }
 
@@ -66,7 +72,7 @@ export function importFullData(db, data) {
 
         // Responses
         const insRespGroup = db.prepare('INSERT INTO response_groups (id, title, sort_order) VALUES (?, ?, ?)');
-        const insRespCard = db.prepare('INSERT INTO response_cards (id, group_id, label, content, color, subcat, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        const insRespCard = db.prepare('INSERT INTO response_cards (id, group_id, label, content, color, subcat, variant_group, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
         (data.responses || []).forEach((g, gi) => {
             const gid = String(g.id ?? `resp_${gi}`);
             insRespGroup.run(gid, String(g.title ?? ''), gi);
@@ -79,6 +85,7 @@ export function importFullData(db, data) {
                     String(c.content ?? ''),
                     String(c.color ?? ''),
                     String(c.subcat ?? ''),
+                    String(c.variantGroup ?? c.variant_group ?? ''),
                     ci
                 );
             });
@@ -136,7 +143,7 @@ export function exportFullData(db) {
     }));
 
     const respGroups = db.prepare('SELECT id, title FROM response_groups ORDER BY sort_order, id').all();
-    const respCards = db.prepare('SELECT id, group_id, label, content, color, subcat FROM response_cards ORDER BY sort_order, id').all();
+    const respCards = db.prepare('SELECT id, group_id, label, content, color, subcat, variant_group FROM response_cards ORDER BY sort_order, id').all();
     const responses = respGroups.map((g) => ({
         id: g.id,
         title: g.title,
@@ -148,6 +155,7 @@ export function exportFullData(db) {
                 content: c.content,
                 color: c.color,
                 subcat: c.subcat,
+                variantGroup: c.variant_group || '',
             })),
     }));
 
