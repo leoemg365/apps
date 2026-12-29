@@ -27,6 +27,11 @@
         let currentNewsFilter = 'Todas';
         let currentToolMode = 'rep';
         let currentTab = 'clip';
+        const selectState = {
+            clipboard: { active: false, keys: new Set() },
+            passwords: { active: false, keys: new Set() },
+            responses: { active: false, keys: new Set() }
+        };
         let checkTimer = null;
 
         let dailyExitTime = null; let alarmTriggered = false; const alarmAudio = document.getElementById('alarm-sound');
@@ -756,6 +761,11 @@
                 case 'resp-sub': filterRespSub(d.sc); break;
                 case 'news-cat': filterNews(d.sc); break;
                 case 'add-resp': reqAdminAddResp(parseInt(d.l, 10)); break;
+                case 'toggle-select-mode': toggleSelectMode(type); break;
+                case 'toggle-card-select': toggleSelectCard(type, d.selKey); break;
+                case 'bulk-select-visible': selectAllVisibleCards(type); break;
+                case 'bulk-clear': clearSelectedCards(type); break;
+                case 'bulk-delete': confirmBulkDelete(type); break;
                 case 'remove-r5': removeR5Node(parseInt(d.idx, 10)); break;
             }
         }
@@ -783,6 +793,170 @@
             return acciones;
         }
 
+        function cardSelectKey(list, card) {
+            return `${list.id}:${card.id}`;
+        }
+
+        function isSelecting(type) {
+            return !!(isAdmin && selectState[type] && selectState[type].active);
+        }
+
+        function rerenderType(type) {
+            if (type === 'clipboard') renderGeneric('clipboard', 'view-clip');
+            else if (type === 'passwords') renderGeneric('passwords', 'view-pass');
+            else if (type === 'responses') renderResp();
+            aplicarFiltros();
+        }
+
+        function toggleSelectMode(type) {
+            const st = selectState[type];
+            if (!isAdmin || !st) return;
+            st.active = !st.active;
+            st.keys.clear();
+            rerenderType(type);
+        }
+
+        function toggleSelectCard(type, key) {
+            const st = selectState[type];
+            if (!st || !st.active || !key) return;
+            if (st.keys.has(key)) st.keys.delete(key);
+            else st.keys.add(key);
+            rerenderType(type);
+        }
+
+        function selectAllVisibleCards(type) {
+            const st = selectState[type];
+            if (!st || !st.active) return;
+            const viewId = `view-${vistaDeTipo(type)}`;
+            const view = $id(viewId);
+            if (!view) return;
+            view.querySelectorAll(`.card.selectable[data-type="${type}"]`).forEach(el => {
+                if (el.classList.contains('oculto')) return;
+                if (el.dataset.selKey) st.keys.add(el.dataset.selKey);
+            });
+            rerenderType(type);
+        }
+
+        function clearSelectedCards(type) {
+            const st = selectState[type];
+            if (!st) return;
+            st.keys.clear();
+            rerenderType(type);
+        }
+
+        function decorateSelectableCard(card, type, list, item) {
+            if (!isSelecting(type)) return;
+            const key = cardSelectKey(list, item);
+            const selected = selectState[type].keys.has(key);
+            card.classList.add('selectable');
+            if (selected) card.classList.add('is-selected');
+            card.dataset.action = 'toggle-card-select';
+            card.dataset.type = type;
+            card.dataset.selKey = key;
+            card.setAttribute('role', 'checkbox');
+            card.setAttribute('aria-checked', selected ? 'true' : 'false');
+
+            const check = crear('span', 'card-check', selected ? '✓' : '');
+            check.setAttribute('aria-hidden', 'true');
+            card.appendChild(check);
+        }
+
+        function buildBulkBar(type) {
+            const st = selectState[type];
+            const bar = crear('div', 'bulk-bar');
+            const count = st.keys.size;
+            bar.appendChild(crear('span', 'bulk-count', count === 1 ? '1 seleccionada' : `${count} seleccionadas`));
+
+            const acts = crear('div', 'bulk-actions');
+            const btnVis = crear('button', 'bulk-btn', 'Visibles');
+            btnVis.type = 'button';
+            btnVis.dataset.action = 'bulk-select-visible';
+            btnVis.dataset.type = type;
+            acts.appendChild(btnVis);
+
+            const btnNone = crear('button', 'bulk-btn', 'Ninguna');
+            btnNone.type = 'button';
+            btnNone.dataset.action = 'bulk-clear';
+            btnNone.dataset.type = type;
+            acts.appendChild(btnNone);
+
+            const btnDel = crear('button', 'bulk-btn bulk-btn-danger', `🗑️ Eliminar (${count})`);
+            btnDel.type = 'button';
+            btnDel.disabled = count === 0;
+            btnDel.dataset.action = 'bulk-delete';
+            btnDel.dataset.type = type;
+            acts.appendChild(btnDel);
+
+            const btnCancel = crear('button', 'bulk-btn', 'Cancelar');
+            btnCancel.type = 'button';
+            btnCancel.dataset.action = 'toggle-select-mode';
+            btnCancel.dataset.type = type;
+            acts.appendChild(btnCancel);
+
+            bar.appendChild(acts);
+            return bar;
+        }
+
+        function countBulkDeleteTargets(type) {
+            const keys = selectState[type].keys;
+            let selectedCount = 0;
+            let totalCount = 0;
+            const variantGroups = new Set();
+
+            db[type].forEach(list => {
+                list.cards.forEach(c => {
+                    if (!keys.has(cardSelectKey(list, c))) return;
+                    selectedCount++;
+                    if (type === 'responses' && c.variantGroup) variantGroups.add(c.variantGroup);
+                });
+            });
+
+            if (type === 'responses' && variantGroups.size > 0) {
+                db.responses.forEach(list => {
+                    list.cards.forEach(c => {
+                        if (keys.has(cardSelectKey(list, c)) || (c.variantGroup && variantGroups.has(c.variantGroup))) {
+                            totalCount++;
+                        }
+                    });
+                });
+            } else {
+                totalCount = selectedCount;
+            }
+            return { selectedCount, totalCount, variantGroups };
+        }
+
+        function confirmBulkDelete(type) {
+            if (!isAdmin || !selectState[type] || selectState[type].keys.size === 0) return;
+            const { selectedCount, totalCount } = countBulkDeleteTargets(type);
+            let msg = `Se eliminarán ${selectedCount} tarjetas seleccionadas.`;
+            if (type === 'responses' && totalCount > selectedCount) {
+                msg = `Se eliminarán ${selectedCount} respuestas seleccionadas (${totalCount} en total incluyendo variaciones Día/Tarde/Noche).`;
+            }
+            openConfirm('Autorización', msg, true, () => deleteSelectedCards(type));
+        }
+
+        function deleteSelectedCards(type) {
+            const st = selectState[type];
+            const keys = st.keys;
+            const { variantGroups } = countBulkDeleteTargets(type);
+            let eliminadas = 0;
+
+            db[type].forEach(list => {
+                const before = list.cards.length;
+                list.cards = list.cards.filter(c => {
+                    const hitKey = keys.has(cardSelectKey(list, c));
+                    const hitGroup = type === 'responses' && c.variantGroup && variantGroups.has(c.variantGroup);
+                    return !hitKey && !hitGroup;
+                });
+                eliminadas += (before - list.cards.length);
+            });
+
+            st.active = false;
+            st.keys.clear();
+            markUnsaved(vistaDeTipo(type));
+            showToastMsg(`🗑️ Se eliminaron ${eliminadas} tarjeta${eliminadas === 1 ? '' : 's'}`);
+        }
+
         function tarjetaClip(c, lIdx, cIdx, total) {
             const card = crear('div', 'card');
             card.dataset.action = 'copy';
@@ -793,10 +967,12 @@
             card.appendChild(crear('div', 'card-label', c.label));
             card.appendChild(crear('div', 'card-val', c.content));
             card.appendChild(accionesTarjeta('clipboard', lIdx, cIdx, total));
+            decorateSelectableCard(card, 'clipboard', db.clipboard[lIdx], c);
             return card;
         }
 
         function tarjetaPass(c, lIdx, cIdx, total) {
+            const selecting = isSelecting('passwords');
             const card = crear('div', 'card pass-card');
             card.dataset.buscar = normalizar(`${c.label} ${c.user} ${c.pass}`);
             card.appendChild(crear('div', 'card-label', c.label));
@@ -808,20 +984,23 @@
             usuario.style.color = 'var(--text-main)';
             spanUser.appendChild(usuario);
             filaUser.appendChild(spanUser);
-            filaUser.appendChild(crearBoton('Copiar', 'Copiar usuario', { action: 'copy-user', type: 'passwords', l: lIdx, c: cIdx }));
+            if (!selecting) filaUser.appendChild(crearBoton('Copiar', 'Copiar usuario', { action: 'copy-user', type: 'passwords', l: lIdx, c: cIdx }));
             card.appendChild(filaUser);
 
             const filaPass = crear('div', 'cred-row');
             const spanPass = crear('span', 'blur');
-            spanPass.dataset.action = 'reveal';
-            spanPass.title = 'Toca para mostrar u ocultar';
+            if (!selecting) {
+                spanPass.dataset.action = 'reveal';
+                spanPass.title = 'Toca para mostrar u ocultar';
+            }
             spanPass.appendChild(document.createTextNode('🔑 '));
             spanPass.appendChild(crear('strong', null, c.pass));
             filaPass.appendChild(spanPass);
-            filaPass.appendChild(crearBoton('Copiar', 'Copiar contraseña', { action: 'copy-pass', type: 'passwords', l: lIdx, c: cIdx }));
+            if (!selecting) filaPass.appendChild(crearBoton('Copiar', 'Copiar contraseña', { action: 'copy-pass', type: 'passwords', l: lIdx, c: cIdx }));
             card.appendChild(filaPass);
 
             card.appendChild(accionesTarjeta('passwords', lIdx, cIdx, total));
+            decorateSelectableCard(card, 'passwords', db.passwords[lIdx], c);
             return card;
         }
 
@@ -830,6 +1009,21 @@
             if(!div) return;
 
             const fragmento = document.createDocumentFragment();
+            const totalCards = db[type].reduce((sum, list) => sum + list.cards.length, 0);
+
+            if (isAdmin && totalCards > 0) {
+                const topBar = crear('div', 'section-admin-bar');
+                const btnSel = crear('button', 'btn-select-mode' + (isSelecting(type) ? ' active' : ''), isSelecting(type) ? '✕ Salir selección' : '☑️ Seleccionar');
+                btnSel.type = 'button';
+                btnSel.dataset.action = 'toggle-select-mode';
+                btnSel.dataset.type = type;
+                topBar.appendChild(btnSel);
+                fragmento.appendChild(topBar);
+
+                if (isSelecting(type)) {
+                    fragmento.appendChild(buildBulkBar(type));
+                }
+            }
 
             db[type].forEach((list, lIdx) => {
                 const box = crear('div', 'list-box');
@@ -857,7 +1051,7 @@
                         : tarjetaPass(c, lIdx, cIdx, list.cards.length));
                 });
 
-                if(isAdmin) {
+                if(isAdmin && !isSelecting(type)) {
                     const agregar = crear('button', 'card btn-add', '+ Tarjeta');
                     agregar.type = 'button';
                     agregar.dataset.action = 'add-card';
@@ -908,6 +1102,7 @@
             card.appendChild(crear('div', 'card-label', c.label));
             card.appendChild(crear('div', 'card-val', c.content));
             card.appendChild(accionesTarjeta('responses', lIdx, cIdx, total));
+            decorateSelectableCard(card, 'responses', db.responses[lIdx], c);
             return card;
         }
 
@@ -949,11 +1144,25 @@
             const tools = $id('resp-admin-tools');
             tools.replaceChildren();
             if(isAdmin && db.responses.length > 0) {
+                const btnSel = crear('button', 'btn-select-mode' + (isSelecting('responses') ? ' active' : ''), isSelecting('responses') ? '✕ Salir selección' : '☑️ Seleccionar');
+                btnSel.type = 'button';
+                btnSel.dataset.action = 'toggle-select-mode';
+                btnSel.dataset.type = 'responses';
+                tools.appendChild(btnSel);
+
                 const btn = crear('button', 'btn-add-resp-top', '+ Agregar respuesta');
                 btn.type = 'button';
                 btn.dataset.action = 'add-resp';
                 btn.dataset.l = lIdx >= 0 ? lIdx : 0;
                 tools.appendChild(btn);
+            }
+
+            const bulkBarBox = $id('resp-bulk-bar');
+            if (bulkBarBox) {
+                bulkBarBox.replaceChildren();
+                if (isSelecting('responses')) {
+                    bulkBarBox.appendChild(buildBulkBar('responses'));
+                }
             }
         }
 
