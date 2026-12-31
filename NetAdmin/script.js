@@ -1326,6 +1326,14 @@
             calcProrrateo();
         }
 
+        function copyCalcResult() {
+            const usd = parseFloat(document.getElementById('calc-usd').value) || 0;
+            const tasa = parseFloat(document.getElementById('calc-tasa').value) || 0;
+            const fmt = (n) => n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const text = `Tasa: ${fmt(tasa)}Bs\nMonto: $${fmt(usd)} = ${fmt(usd * tasa)}Bs`;
+            copy(text, { etiqueta: 'Conversión $ / Bs', origen: 'herramienta' });
+        }
+
         function calcProrrateo() {
             let plan = parseFloat(document.getElementById('calc-plan').value) || 0;
             let dias = parseInt(document.getElementById('calc-dias').value) || 0;

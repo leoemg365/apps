@@ -349,7 +349,7 @@
                 
                 <div style="background:var(--bg-body); padding:15px; border-radius:10px; border:1px solid var(--border); margin-bottom:15px">
                     <div style="font-weight:bold; margin-bottom:10px; color:var(--primary)">💱 Conversión Rápida</div>
-                    <div class="form-row">
+                    <div class="form-row" style="align-items:flex-end;">
                         <div><label class="form-label">Monto ($)</label><input type="number" id="calc-usd" class="big-input" placeholder="Ej: 25" oninput="calcDivisas()"></div>
                         <div>
                             <label class="form-label" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
@@ -360,7 +360,10 @@
                         </div>
                     </div>
                     <div id="bcv-status" style="font-size:0.78rem; color:var(--text-sec); margin:-6px 0 8px; text-align:right;">BCV: esperando consulta...</div>
-                    <div style="font-size:1.5rem; font-weight:bold; text-align:right; color:var(--success)">Total: <span id="calc-bs-res">0.00</span> Bs</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <button type="button" class="chip-saludo" style="padding:6px 12px; font-size:0.82rem;" onclick="copyCalcResult()" title="Copiar tasa y monto">📋 Copiar</button>
+                        <div style="font-size:1.5rem; font-weight:bold; text-align:right; color:var(--success)">Total: <span id="calc-bs-res">0.00</span> Bs</div>
+                    </div>
                 </div>
 
                 <div style="background:var(--bg-body); padding:15px; border-radius:10px; border:1px solid var(--border); margin-bottom:15px">
