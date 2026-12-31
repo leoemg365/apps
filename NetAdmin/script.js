@@ -1277,6 +1277,46 @@
                 document.getElementById(`tool-box-${m}`).classList.toggle('hidden', mode !== m);
             });
             if(mode === 'ocr') loadOCR().catch(() => {});
+            if(mode === 'calc') loadBcvRate(false);
+        }
+
+        let bcvLoadedOnce = false;
+        async function loadBcvRate(force = false) {
+            const statusEl = document.getElementById('bcv-status');
+            const btn = document.getElementById('btn-bcv-refresh');
+            const tasaInput = document.getElementById('calc-tasa');
+            if (!tasaInput) return;
+            if (!force && bcvLoadedOnce && tasaInput.value) return;
+
+            if (btn) btn.disabled = true;
+            if (statusEl) statusEl.textContent = force ? 'BCV: actualizando...' : 'BCV: consultando...';
+
+            try {
+                const res = await fetch(force ? '/api/bcv?refresh=1' : '/api/bcv', { cache: 'no-store' });
+                const data = await res.json().catch(() => ({}));
+
+                if (data.rate && Number.isFinite(Number(data.rate))) {
+                    tasaInput.value = Number(data.rate).toFixed(2);
+                    bcvLoadedOnce = true;
+                    calcDivisas();
+                }
+
+                if (res.status === 429) {
+                    const sec = data.retryAfterSec || 60;
+                    if (statusEl) statusEl.textContent = `BCV: límite alcanzado, espera ${sec}s (mostrando caché)`;
+                    if (force) showToastMsg(`⏳ Espera ${sec}s para volver a consultar el BCV`);
+                    return;
+                }
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+                const fecha = data.updatedAt ? new Date(data.updatedAt).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+                if (statusEl) statusEl.textContent = `BCV oficial: ${Number(data.rate).toFixed(2)} Bs · ${data.cached ? 'caché' : 'actualizado'}${fecha ? ' · ' + fecha : ''}`;
+                if (force) showToastMsg(`💱 Tasa BCV actualizada: ${Number(data.rate).toFixed(2)} Bs`);
+            } catch (e) {
+                if (statusEl) statusEl.textContent = `BCV: no disponible (${e.message})`;
+            } finally {
+                if (btn) btn.disabled = false;
+            }
         }
 
         function calcDivisas() {
